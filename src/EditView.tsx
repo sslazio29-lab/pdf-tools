@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { downloadPdf } from './lib/mergePdf'
 import { buildEditedPdf } from './lib/editPdf'
-import { renderThumbnails } from './lib/renderThumbnails'
+import { usePdfSession } from './usePdfSession'
+import PageThumb from './PageThumb'
 import SizeToggle, { type ThumbSize } from './SizeToggle'
 import Lightbox from './Lightbox'
 
@@ -15,9 +16,18 @@ type PageItem = {
   rotation: number
 }
 
+/** 編集前の状態（元の順番・回転なし）。 */
+function initialPages(numPages: number): PageItem[] {
+  return Array.from({ length: numPages }, (_, i) => ({
+    id: i,
+    srcIndex: i,
+    rotation: 0,
+  }))
+}
+
 function EditView() {
   const [file, setFile] = useState<File | null>(null)
-  const [thumbs, setThumbs] = useState<string[]>([])
+  const { session, open, close } = usePdfSession()
   const [pages, setPages] = useState<PageItem[]>([])
   const [thumbSize, setThumbSize] = useState<ThumbSize>('md')
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
@@ -38,20 +48,19 @@ function EditView() {
     }
     setError(null)
     setFile(f)
-    setThumbs([])
     setPages([])
     setPreviewIndex(null)
     setIsLoading(true)
     try {
-      const t = await renderThumbnails(f)
-      setThumbs(t)
-      setPages(t.map((_, i) => ({ id: i, srcIndex: i, rotation: 0 })))
+      const opened = await open(f)
+      // null は読み込み中に取り消された場合。画面の状態は取り消した側が決める
+      if (!opened) return
+      setPages(initialPages(opened.numPages))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'PDFの読み込みに失敗しました')
       setFile(null)
-    } finally {
-      setIsLoading(false)
     }
+    setIsLoading(false)
   }
 
   function move(index: number, dir: -1 | 1) {
@@ -77,13 +86,14 @@ function EditView() {
   }
 
   function resetPages() {
-    setPages(thumbs.map((_, i) => ({ id: i, srcIndex: i, rotation: 0 })))
+    setPages(initialPages(session?.numPages ?? 0))
     setError(null)
   }
 
   function reset() {
+    close()
+    setIsLoading(false)
     setFile(null)
-    setThumbs([])
     setPages([])
     setPreviewIndex(null)
     setError(null)
@@ -161,9 +171,9 @@ function EditView() {
             </button>
           </div>
 
-          {isLoading && <p className="muted">サムネイルを生成中…</p>}
+          {isLoading && <p className="muted">PDFを読み込み中…</p>}
 
-          {!isLoading && thumbs.length > 0 && (
+          {session && (
             <>
               <div className="range-row">
                 <button type="button" onClick={resetPages}>
@@ -182,11 +192,11 @@ function EditView() {
                   {pages.map((p, i) => (
                     <div key={p.id} className="page-card">
                       <div className="page-thumb">
-                        <img
-                          src={thumbs[p.srcIndex]}
+                        <PageThumb
+                          session={session}
+                          pageNum={p.srcIndex + 1}
                           alt={`元の${p.srcIndex + 1}ページ目`}
-                          loading="lazy"
-                          style={{ transform: `rotate(${p.rotation}deg)` }}
+                          rotation={p.rotation}
                         />
                         <span className="thumb-num">{i + 1}</span>
                         <button
@@ -242,7 +252,7 @@ function EditView() {
 
               <div className="toolbar">
                 <span className="muted">
-                  {pages.length} / {thumbs.length} ページ
+                  {pages.length} / {session.numPages} ページ
                 </span>
                 <button
                   type="button"
@@ -258,14 +268,13 @@ function EditView() {
         </>
       )}
 
-      {file && previewIndex !== null && previewIndex < pages.length && (
+      {session && previewIndex !== null && previewIndex < pages.length && (
         <Lightbox
-          file={file}
+          session={session}
           pages={pages.map((p, i) => ({
             pageNum: i + 1,
             srcPageNum: p.srcIndex + 1,
             rotation: p.rotation,
-            fallback: thumbs[p.srcIndex],
           }))}
           index={previewIndex}
           onIndexChange={setPreviewIndex}

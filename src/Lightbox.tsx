@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { renderPage } from './lib/renderThumbnails'
+import type { ThumbnailSession } from './lib/thumbnailSession'
 
 /** ライトボックスで表示する1ページの情報。 */
 export type LightboxPage = {
@@ -9,13 +9,11 @@ export type LightboxPage = {
   srcPageNum: number
   /** 追加回転角（度・90の倍数）。編集ビューでの回転をプレビューに反映する */
   rotation?: number
-  /** 高解像度描画の生成までの暫定表示に使うサムネイル dataURL */
-  fallback: string
 }
 
 type Props = {
-  /** 対象のPDFファイル（高解像度の再描画に使う） */
-  file: File
+  /** 開いているPDF（高解像度の描画と、生成までの暫定表示に使う） */
+  session: ThumbnailSession
   /** 表示対象のページ配列 */
   pages: LightboxPage[]
   /** 現在表示中の pages 内インデックス */
@@ -28,10 +26,10 @@ type Props = {
 
 /**
  * クリックされたページを全画面で拡大表示するライトボックス。
- * 表示中に対象ページを高解像度で再描画する（生成までは fallback を表示）。
+ * 表示中に対象ページを高解像度で再描画する（生成まではサムネイルを表示）。
  * 閉じる: 背景クリック / ✕ / ESC。ページ送り: ←→ ボタンとキーボード。
  */
-function Lightbox({ file, pages, index, onIndexChange, onClose }: Props) {
+function Lightbox({ session, pages, index, onIndexChange, onClose }: Props) {
   const current = pages[index]
   // 高解像度の描画結果を「どのページのものか」とセットで保持する。
   // これにより isRendering を派生で求められ、effect内で同期的にstateを
@@ -43,7 +41,9 @@ function Lightbox({ file, pages, index, onIndexChange, onClose }: Props) {
 
   const isCurrent = rendered?.srcPageNum === current.srcPageNum
   const isRendering = !isCurrent
-  const displaySrc = isCurrent ? rendered.url : current.fallback
+  const displaySrc = isCurrent
+    ? rendered.url
+    : session.getThumb(current.srcPageNum)
 
   const hasPrev = index > 0
   const hasNext = index < pages.length - 1
@@ -52,17 +52,25 @@ function Lightbox({ file, pages, index, onIndexChange, onClose }: Props) {
   // index 変更のたびに走り、古い結果は破棄フラグで無視する。
   useEffect(() => {
     let cancelled = false
-    renderPage(file, current.srcPageNum)
-      .then((url) => {
-        if (!cancelled) setRendered({ srcPageNum: current.srcPageNum, url })
+    let url: string | null = null
+    session
+      .renderPreview(current.srcPageNum)
+      .then((blob) => {
+        if (cancelled) return
+        url = URL.createObjectURL(blob)
+        setRendered({ srcPageNum: current.srcPageNum, url })
       })
       .catch(() => {
-        // 失敗時は fallback（サムネイル）のまま表示を続ける
+        // 失敗時はサムネイルのまま表示を続ける
       })
     return () => {
       cancelled = true
+      if (url) {
+        URL.revokeObjectURL(url)
+        setRendered(null)
+      }
     }
-  }, [file, current.srcPageNum])
+  }, [session, current.srcPageNum])
 
   // キーボード操作: ESCで閉じる、←→でページ送り。
   useEffect(() => {
@@ -109,12 +117,14 @@ function Lightbox({ file, pages, index, onIndexChange, onClose }: Props) {
       )}
 
       <div className="lightbox-stage" onClick={(e) => e.stopPropagation()}>
-        <img
-          className="lightbox-img"
-          src={displaySrc}
-          alt={`${current.pageNum}ページ目`}
-          style={{ transform: `rotate(${rotation}deg)` }}
-        />
+        {displaySrc && (
+          <img
+            className="lightbox-img"
+            src={displaySrc}
+            alt={`${current.pageNum}ページ目`}
+            style={{ transform: `rotate(${rotation}deg)` }}
+          />
+        )}
         <div className="lightbox-caption">
           {current.pageNum} / {pages.length}
           {isRendering && (

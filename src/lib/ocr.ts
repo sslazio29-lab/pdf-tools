@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib'
 import { createWorker } from 'tesseract.js'
-import { renderPage } from './renderThumbnails'
+import { openPdf, type PdfRenderer } from './renderThumbnails'
 
 /** OCRの進捗。UI更新用。 */
 export type OcrProgress = {
@@ -58,6 +58,21 @@ export async function ocrPdf(
     throw new Error('ページが含まれていません')
   }
 
+  // 全ページで同じPDFを使い回す（1ページごとに開き直さない）
+  const pdf = await openPdf(file)
+  try {
+    return await recognizePages(pdf, onProgress)
+  } finally {
+    await pdf.close()
+  }
+}
+
+/** 開いたPDFの全ページを順に描画・認識する。 */
+async function recognizePages(
+  pdf: PdfRenderer,
+  onProgress?: (p: OcrProgress) => void,
+): Promise<OcrResult> {
+  const total = pdf.numPages
   // 認識フェーズの進捗を現在ページに紐づけるためのクロージャ変数
   let currentPage = 1
   const worker = await createWorker(LANGS, 1, {
@@ -85,7 +100,7 @@ export async function ocrPdf(
     for (let page = 1; page <= total; page++) {
       currentPage = page
       onProgress?.({ page, total, phase: 'render', ratio: 0 })
-      const image = await renderPage(file, page, OCR_SCALE)
+      const image = await pdf.renderPage(page, OCR_SCALE)
       // テキストと検索可能PDF（画像＋透明テキスト層）を1パスで取得
       const { data } = await worker.recognize(image, {}, { text: true, pdf: true })
       parts.push(`--- ${page}ページ ---\n${data.text.trim()}`)

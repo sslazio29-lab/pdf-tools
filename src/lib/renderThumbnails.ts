@@ -23,12 +23,46 @@ function documentParams(bytes: ArrayBuffer) {
   }
 }
 
-/** 1ページを指定スケールで描画し dataURL を返す共通処理。 */
-async function renderPageToDataUrl(
+/** 開いたままのPDF。使い終わったら必ず close する。 */
+export type PdfRenderer = {
+  numPages: number
+  /** 1ページ目の原寸（スケール1、回転反映後） */
+  firstPageSize: { width: number; height: number }
+  /** 1ページ（1始まり）を指定スケールで描画し、PNG画像を返す */
+  renderPage: (pageNum: number, scale: number) => Promise<Blob>
+  close: () => Promise<void>
+}
+
+/**
+ * PDFを開く。ページごとに開き直さず、同じPDFを使い回して描画できる。
+ * すべてブラウザ内で処理し、外部にデータを送信しない。
+ */
+export async function openPdf(file: File): Promise<PdfRenderer> {
+  const bytes = await file.arrayBuffer()
+  const loadingTask = pdfjs.getDocument(documentParams(bytes))
+  try {
+    const pdf = await loadingTask.promise
+    const { width, height } = (await pdf.getPage(1)).getViewport({ scale: 1 })
+    return {
+      numPages: pdf.numPages,
+      firstPageSize: { width, height },
+      renderPage: (pageNum, scale) => renderPageToPng(pdf, pageNum, scale),
+      close: () => loadingTask.destroy(),
+    }
+  } catch {
+    await loadingTask.destroy().catch(() => {})
+    throw new Error(
+      `「${file.name}」を読み込めませんでした。PDFが破損しているか、暗号化されている可能性があります`,
+    )
+  }
+}
+
+/** 1ページを指定スケールで描画し、PNG画像を返す。 */
+async function renderPageToPng(
   pdf: pdfjs.PDFDocumentProxy,
   pageNum: number,
   scale: number,
-): Promise<string> {
+): Promise<Blob> {
   const page = await pdf.getPage(pageNum)
   const viewport = page.getViewport({ scale })
   const canvas = document.createElement('canvas')
@@ -39,74 +73,12 @@ async function renderPageToDataUrl(
     throw new Error('ページの描画に失敗しました（canvas未対応）')
   }
   await page.render({ canvas, canvasContext: ctx, viewport }).promise
-  const url = canvas.toDataURL('image/png')
   page.cleanup()
-  return url
-}
-
-/**
- * PDFの各ページをサムネイル画像（dataURL）に変換する。
- * すべてブラウザ内で処理し、外部にデータを送信しない。
- *
- * @param file 対象のPDFファイル
- * @param scale 描画スケール（小さいほど軽い）。既定 0.6
- *   サイズ切替（大）でも鮮明さを保てるよう、やや高めに設定している。
- * @returns ページ順の dataURL 配列（index 0 = 1ページ目）
- */
-export async function renderThumbnails(
-  file: File,
-  scale = 0.6,
-): Promise<string[]> {
-  const bytes = await file.arrayBuffer()
-  const loadingTask = pdfjs.getDocument(documentParams(bytes))
-  let pdf: Awaited<typeof loadingTask.promise>
-  try {
-    pdf = await loadingTask.promise
-  } catch {
-    throw new Error(
-      `「${file.name}」を読み込めませんでした。PDFが破損しているか、暗号化されている可能性があります`,
-    )
-  }
-
-  const thumbnails: string[] = []
-  try {
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-      thumbnails.push(await renderPageToDataUrl(pdf, pageNum, scale))
-    }
-  } finally {
-    await loadingTask.destroy()
-  }
-
-  return thumbnails
-}
-
-/**
- * 1ページだけを高解像度で描画する（拡大プレビュー用）。
- * 都度ドキュメントを開いて対象ページのみ描画し、loadingTask を破棄する。
- *
- * @param file 対象のPDFファイル
- * @param pageNum 1始まりのページ番号
- * @param scale 描画スケール。既定 2.0（サムネイルより鮮明）
- * @returns 当該ページの dataURL
- */
-export async function renderPage(
-  file: File,
-  pageNum: number,
-  scale = 2.0,
-): Promise<string> {
-  const bytes = await file.arrayBuffer()
-  const loadingTask = pdfjs.getDocument(documentParams(bytes))
-  let pdf: Awaited<typeof loadingTask.promise>
-  try {
-    pdf = await loadingTask.promise
-  } catch {
-    throw new Error(
-      `「${file.name}」を読み込めませんでした。PDFが破損しているか、暗号化されている可能性があります`,
-    )
-  }
-  try {
-    return await renderPageToDataUrl(pdf, pageNum, scale)
-  } finally {
-    await loadingTask.destroy()
-  }
+  // toDataURL と違い、PNG化の間も画面操作を止めない
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob)
+      else reject(new Error('画像の生成に失敗しました'))
+    }, 'image/png')
+  })
 }

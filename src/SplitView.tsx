@@ -7,7 +7,8 @@ import {
   splitIntoChunks,
 } from './lib/splitPdf'
 import { downloadZip } from './lib/zip'
-import { renderThumbnails } from './lib/renderThumbnails'
+import { usePdfSession } from './usePdfSession'
+import PageThumb from './PageThumb'
 import SizeToggle, { type ThumbSize } from './SizeToggle'
 import Lightbox from './Lightbox'
 
@@ -16,7 +17,7 @@ type Mode = 'extract' | 'pages' | 'chunks'
 
 function SplitView() {
   const [file, setFile] = useState<File | null>(null)
-  const [thumbs, setThumbs] = useState<string[]>([])
+  const { session, open, close } = usePdfSession()
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [rangeInput, setRangeInput] = useState('')
   const [mode, setMode] = useState<Mode>('extract')
@@ -28,6 +29,7 @@ function SplitView() {
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const pageNums = Array.from({ length: session?.numPages ?? 0 }, (_, i) => i + 1)
 
   async function loadFile(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return
@@ -40,20 +42,18 @@ function SplitView() {
     }
     setError(null)
     setFile(f)
-    setThumbs([])
     setSelected(new Set())
     setRangeInput('')
     setPreviewIndex(null)
     setIsLoading(true)
     try {
-      const t = await renderThumbnails(f)
-      setThumbs(t)
+      // null は読み込み中に取り消された場合。画面の状態は取り消した側が決める
+      if (!(await open(f))) return
     } catch (e) {
       setError(e instanceof Error ? e.message : 'PDFの読み込みに失敗しました')
       setFile(null)
-    } finally {
-      setIsLoading(false)
     }
+    setIsLoading(false)
   }
 
   function toggle(pageNum: number) {
@@ -66,7 +66,7 @@ function SplitView() {
   }
 
   function selectAll() {
-    setSelected(new Set(thumbs.map((_, i) => i + 1)))
+    setSelected(new Set(pageNums))
   }
 
   function clearSelection() {
@@ -76,7 +76,7 @@ function SplitView() {
   function applyRange() {
     setError(null)
     try {
-      const pages = parsePageRange(rangeInput, thumbs.length)
+      const pages = parsePageRange(rangeInput, pageNums.length)
       if (pages.length === 0) {
         setError('有効なページがありません')
         return
@@ -88,8 +88,9 @@ function SplitView() {
   }
 
   function reset() {
+    close()
+    setIsLoading(false)
     setFile(null)
-    setThumbs([])
     setSelected(new Set())
     setRangeInput('')
     setPreviewIndex(null)
@@ -143,7 +144,7 @@ function SplitView() {
         : `${selected.size}ページを抽出してダウンロード`
     }
     if (mode === 'pages') {
-      return `全${thumbs.length}ページをバラバラにしてZIPダウンロード`
+      return `全${pageNums.length}ページをバラバラにしてZIPダウンロード`
     }
     return chunkValid
       ? `${chunkNum}ページごとに分割してZIPダウンロード`
@@ -200,9 +201,9 @@ function SplitView() {
             </button>
           </div>
 
-          {isLoading && <p className="muted">サムネイルを生成中…</p>}
+          {isLoading && <p className="muted">PDFを読み込み中…</p>}
 
-          {!isLoading && thumbs.length > 0 && (
+          {session && (
             <>
               <div className="mode-row" role="radiogroup" aria-label="出力モード">
                 <button
@@ -277,8 +278,7 @@ function SplitView() {
               <SizeToggle value={thumbSize} onChange={setThumbSize} />
 
               <div className={`thumb-grid size-${thumbSize}`}>
-                {thumbs.map((src, i) => {
-                  const pageNum = i + 1
+                {pageNums.map((pageNum) => {
                   const isSel = mode === 'extract' && selected.has(pageNum)
                   return (
                     <div className="thumb-wrap" key={pageNum}>
@@ -290,7 +290,11 @@ function SplitView() {
                         aria-label={`${pageNum}ページ目${isSel ? '（選択中）' : ''}`}
                         disabled={mode !== 'extract'}
                       >
-                        <img src={src} alt={`${pageNum}ページ目`} loading="lazy" />
+                        <PageThumb
+                          session={session}
+                          pageNum={pageNum}
+                          alt={`${pageNum}ページ目`}
+                        />
                         <span className="thumb-num">{pageNum}</span>
                       </button>
                       <button
@@ -298,7 +302,7 @@ function SplitView() {
                         className="thumb-zoom"
                         title="拡大プレビュー"
                         aria-label={`${pageNum}ページ目を拡大`}
-                        onClick={() => setPreviewIndex(i)}
+                        onClick={() => setPreviewIndex(pageNum - 1)}
                       >
                         🔍
                       </button>
@@ -310,8 +314,8 @@ function SplitView() {
               <div className="toolbar">
                 <span className="muted">
                   {mode === 'extract' && selected.size > 0
-                    ? `${selected.size} / ${thumbs.length} ページ選択中`
-                    : `全${thumbs.length}ページ`}
+                    ? `${selected.size} / ${pageNums.length} ページ選択中`
+                    : `全${pageNums.length}ページ`}
                 </span>
                 <button
                   type="button"
@@ -327,14 +331,10 @@ function SplitView() {
         </>
       )}
 
-      {file && previewIndex !== null && thumbs.length > 0 && (
+      {session && previewIndex !== null && (
         <Lightbox
-          file={file}
-          pages={thumbs.map((src, i) => ({
-            pageNum: i + 1,
-            srcPageNum: i + 1,
-            fallback: src,
-          }))}
+          session={session}
+          pages={pageNums.map((n) => ({ pageNum: n, srcPageNum: n }))}
           index={previewIndex}
           onIndexChange={setPreviewIndex}
           onClose={() => setPreviewIndex(null)}
