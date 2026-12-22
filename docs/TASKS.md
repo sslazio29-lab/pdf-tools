@@ -73,7 +73,7 @@
 - [x] 画面内のページを優先するサムネイル描画（`src/lib/thumbnailSession.ts`、`src/PageThumb.tsx`、`src/usePdfSession.ts`）と自動テスト
 - [x] 分割・ページ編集・拡大プレビュー・OCRへの適用
 - [x] ブラウザでの再計測と動作確認
-- [ ] `main` への反映と公開サイトでの確認
+- [x] `main` への反映と公開サイトでの確認
 
 ## 保守: 依存関係セキュリティ
 - [x] `pdfjs-dist` を 6.0.227 → 6.2.108 に更新（GHSA-hq66-cqwq-w95j / high、影響範囲 `>=5.6.83 <6.2.108`）
