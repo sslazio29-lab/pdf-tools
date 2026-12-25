@@ -75,7 +75,10 @@ function App() {
         </button>
       </div>
 
-      {tab === 'workbench' && <WorkbenchView />}
+      {/* 編集中の内容を失わないよう、他のタブを開いている間も破棄せず隠すだけにする */}
+      <div hidden={tab !== 'workbench'}>
+        <WorkbenchView isActive={tab === 'workbench'} />
+      </div>
       {tab === 'merge' && <MergeView />}
       {tab === 'split' && <SplitView />}
       {tab === 'edit' && <EditView />}

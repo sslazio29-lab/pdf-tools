@@ -79,7 +79,7 @@
 - [x] `docs/SPEC.md` の更新（ユーザー許可済み 2026-12-25）
 - [x] 手順1: 複数PDFのページ操作・履歴・書き出しの処理と自動テスト（`src/lib/workbench.ts`、`history.ts`、`exportPages.ts`）
 - [x] 手順2: 作業台の画面（ボタン操作・元に戻す・保存、`src/WorkbenchView.tsx`、`src/usePdfSources.ts`）とメモリ使用量の計測
-- [ ] 手順3: ドラッグ並べ替え（マウス・タッチ・キーボード、`dnd-kit` を追加）
+- [x] 手順3: ドラッグ並べ替え（マウス・タッチ・キーボード、`dnd-kit` を追加、`src/WorkbenchGrid.tsx`、`src/WorkbenchCard.tsx`）と、タブを移っても作業台の内容を残す変更
 - [ ] 手順4: スマホ向けの表示調整
 - [ ] 手順5: 旧3タブと不要コードの削除、全体の動作確認
 - [ ] `main` への反映と公開サイトでの確認（事前にユーザーへ確認）

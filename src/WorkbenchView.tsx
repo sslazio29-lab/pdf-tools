@@ -12,8 +12,8 @@ import {
 } from './lib/workbench'
 import { downloadZip } from './lib/zip'
 import Lightbox from './Lightbox'
-import PageThumb from './PageThumb'
 import SizeToggle, { type ThumbSize } from './SizeToggle'
+import WorkbenchGrid from './WorkbenchGrid'
 import { usePdfSources } from './usePdfSources'
 
 /** 保存方法: 全体を1ファイル / 選択ページだけ / 1ページずつ / Nページごと */
@@ -30,8 +30,13 @@ function isPdf(file: File): boolean {
   return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
 }
 
+type Props = {
+  /** このタブを表示中か。隠れている間も内容は残るため、キー操作だけ止める */
+  isActive: boolean
+}
+
 /** 結合・分割・抽出・ページ編集をまとめて行う作業台。 */
-function WorkbenchView() {
+function WorkbenchView({ isActive }: Props) {
   const { sources, add, clear } = usePdfSources()
   const [history, setHistory] = useState(() => createHistory<WorkPage[]>([]))
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
@@ -43,6 +48,7 @@ function WorkbenchView() {
   const [loadingCount, setLoadingCount] = useState(0)
   const [isWorking, setIsWorking] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
+  const [isMovingPages, setIsMovingPages] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -108,9 +114,11 @@ function WorkbenchView() {
     }
   }
 
+  const shortcutsOn = isActive && !isPreviewing && !isMovingPages
+
   // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z（Mac は ⌘）
   useEffect(() => {
-    if (isPreviewing) return
+    if (!shortcutsOn) return
     function onKey(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return
       // 入力欄では文字入力の取り消しを優先する
@@ -123,7 +131,7 @@ function WorkbenchView() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isPreviewing])
+  }, [shortcutsOn])
 
   async function handleSave() {
     setError(null)
@@ -338,87 +346,16 @@ function WorkbenchView() {
               ページがありません。「元に戻す」で直前の状態に戻せます。
             </p>
           ) : (
-            <div className={`thumb-grid size-${thumbSize}`}>
-              {pages.map((p, i) => {
-                const source = sources.get(p.fileId)
-                if (!source) return null
-                const isSelected = selected.has(p.id)
-                const only = new Set([p.id])
-                const origin = `${source.file.name} の${p.srcIndex + 1}ページ目`
-                return (
-                  <div key={p.id} className={`page-card${isSelected ? ' selected' : ''}`}>
-                    <div className="page-thumb">
-                      <button
-                        type="button"
-                        className="page-select"
-                        aria-pressed={isSelected}
-                        aria-label={`${i + 1}ページ目を選択（${origin}）`}
-                        title={origin}
-                        onClick={() => toggle(p.id)}
-                      >
-                        <PageThumb
-                          session={source.session}
-                          pageNum={p.srcIndex + 1}
-                          alt={origin}
-                          rotation={p.rotation}
-                        />
-                      </button>
-                      <span className="thumb-num">{i + 1}</span>
-                      <button
-                        type="button"
-                        className="thumb-zoom"
-                        title="拡大プレビュー"
-                        aria-label={`${i + 1}ページ目を拡大`}
-                        onClick={() => setPreviewIndex(i)}
-                      >
-                        🔍
-                      </button>
-                    </div>
-                    {sources.size > 1 && (
-                      <span className="page-origin" title={origin}>
-                        {source.file.name}
-                      </span>
-                    )}
-                    <div className="page-ops">
-                      <button
-                        type="button"
-                        title="左へ移動"
-                        aria-label={`${i + 1}ページ目を左へ移動`}
-                        onClick={() => edit((list) => movePages(list, only, i - 1))}
-                        disabled={i === 0}
-                      >
-                        ←
-                      </button>
-                      <button
-                        type="button"
-                        title="90°回転"
-                        aria-label={`${i + 1}ページ目を90度回転`}
-                        onClick={() => edit((list) => rotatePages(list, only, 90))}
-                      >
-                        ⟳
-                      </button>
-                      <button
-                        type="button"
-                        title="削除"
-                        aria-label={`${i + 1}ページ目を削除`}
-                        onClick={() => edit((list) => removePages(list, only))}
-                      >
-                        🗑
-                      </button>
-                      <button
-                        type="button"
-                        title="右へ移動"
-                        aria-label={`${i + 1}ページ目を右へ移動`}
-                        onClick={() => edit((list) => movePages(list, only, i + 2))}
-                        disabled={i === pages.length - 1}
-                      >
-                        →
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            <WorkbenchGrid
+              pages={pages}
+              sources={sources}
+              selectedIds={selectedIds}
+              thumbSize={thumbSize}
+              onToggle={toggle}
+              onPreview={setPreviewIndex}
+              onEdit={edit}
+              onDraggingChange={setIsMovingPages}
+            />
           )}
 
           <div className="mode-row" role="radiogroup" aria-label="保存方法">
