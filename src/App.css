@@ -679,3 +679,128 @@ button.ghost {
   color: #fff;
   background: var(--accent);
 }
+
+.wb-icon-narrow {
+  display: none;
+}
+
+/* ---- スマホ向け（狭い画面） ---- */
+@media (max-width: 640px) {
+  .app {
+    padding: 24px 16px;
+  }
+
+  /* タブは折り返さず横にスクロールする */
+  .tabs {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    margin-bottom: 0;
+    padding: 10px 14px;
+    white-space: nowrap;
+  }
+
+  /* ページ操作は親指の届く画面下に1段で固定する */
+  .wb-bar {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+  }
+
+  .wb-bar button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    font-size: 18px;
+  }
+
+  .wb-icon-narrow {
+    display: inline;
+  }
+
+  .wb-label {
+    display: none;
+  }
+
+  /* 選択数はバーのすぐ上に出す（未選択なら出さない） */
+  .wb-count {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+  }
+
+  .wb-count.no-selection {
+    display: none;
+  }
+
+  /* 固定したバーに保存ボタンが隠れないようにする */
+  .wb-bar ~ .toolbar {
+    margin-bottom: 88px;
+  }
+
+  /* 見出しを隠さないよう見た目は28pxのまま、押せる範囲だけ約44pxに広げる */
+  .page-handle,
+  .thumb-zoom {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .page-handle::after,
+  .thumb-zoom::after {
+    content: '';
+    position: absolute;
+    inset: -4px -12px -12px -4px;
+  }
+
+  .thumb-zoom::after {
+    inset: -4px -4px -12px -12px;
+  }
+
+  .page-ops button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  /* 小サイズのカードは幅が足りないので2段にする */
+  .size-sm .page-ops {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .size-btn,
+  .mode-btn,
+  .range-row button {
+    min-height: 40px;
+  }
+
+  /* 16px未満だと、iPhoneで入力時に画面が拡大される */
+  .range-input,
+  .chunk-input {
+    font-size: 16px;
+  }
+}

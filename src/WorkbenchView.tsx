@@ -30,6 +30,28 @@ function isPdf(file: File): boolean {
   return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
 }
 
+type BarButtonProps = React.ComponentProps<'button'> & {
+  icon: string
+  label: string
+  /** 広い画面でもアイコンを出すか（狭い画面では常にアイコンだけになる） */
+  iconAlways?: boolean
+}
+
+/** ページ操作バーのボタン。狭い画面では1段に収めるためアイコンだけにする。 */
+function BarButton({ icon, label, iconAlways = false, ...rest }: BarButtonProps) {
+  return (
+    <button type="button" aria-label={label} {...rest}>
+      <span className={iconAlways ? undefined : 'wb-icon-narrow'} aria-hidden="true">
+        {icon}
+      </span>
+      <span className="wb-label">
+        {iconAlways && ' '}
+        {label}
+      </span>
+    </button>
+  )
+}
+
 type Props = {
   /** このタブを表示中か。隠れている間も内容は残るため、キー操作だけ止める */
   isActive: boolean
@@ -251,66 +273,66 @@ function WorkbenchView({ isActive }: Props) {
       {sources.size > 0 && (
         <>
           <div className="wb-bar" role="toolbar" aria-label="ページ操作">
-            <button
-              type="button"
+            <BarButton
+              icon="↶"
+              label="元に戻す"
+              iconAlways
               title="元に戻す（Ctrl+Z）"
               onClick={() => setHistory(undo)}
               disabled={history.past.length === 0}
-            >
-              ↶ 元に戻す
-            </button>
-            <button
-              type="button"
+            />
+            <BarButton
+              icon="↷"
+              label="やり直す"
+              iconAlways
               title="やり直す（Ctrl+Y）"
               onClick={() => setHistory(redo)}
               disabled={history.future.length === 0}
+            />
+            <span
+              className={`wb-count muted${noSelection ? ' no-selection' : ''}`}
+              aria-live="polite"
             >
-              ↷ やり直す
-            </button>
-            <span className="wb-count muted" aria-live="polite">
               {noSelection
                 ? `全${pages.length}ページ`
                 : `${selectedPages.length} / ${pages.length} ページ選択中`}
             </span>
-            <button
-              type="button"
+            <BarButton
+              icon="⇤"
+              label="先頭へ"
               onClick={() => edit((p) => movePages(p, selectedIds, 0))}
               disabled={noSelection}
-            >
-              先頭へ
-            </button>
-            <button
-              type="button"
+            />
+            <BarButton
+              icon="⇥"
+              label="末尾へ"
               onClick={() => edit((p) => movePages(p, selectedIds, p.length))}
               disabled={noSelection}
-            >
-              末尾へ
-            </button>
-            <button
-              type="button"
+            />
+            <BarButton
+              icon="⟲"
+              label="左回転"
+              iconAlways
               onClick={() => edit((p) => rotatePages(p, selectedIds, -90))}
               disabled={noSelection}
-            >
-              ⟲ 左回転
-            </button>
-            <button
-              type="button"
+            />
+            <BarButton
+              icon="⟳"
+              label="右回転"
+              iconAlways
               onClick={() => edit((p) => rotatePages(p, selectedIds, 90))}
               disabled={noSelection}
-            >
-              ⟳ 右回転
-            </button>
-            <button
-              type="button"
+            />
+            <BarButton
+              icon="🗑"
+              label="削除"
               className="danger"
               onClick={() => {
                 edit((p) => removePages(p, selectedIds))
                 setSelected(new Set())
               }}
               disabled={noSelection}
-            >
-              削除
-            </button>
+            />
           </div>
 
           <div className="range-row">
