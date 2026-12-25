@@ -12,7 +12,7 @@ type Props = {
   onChange: (size: ThumbSize) => void
 }
 
-/** サムネイルサイズの切替トグル（小・中・大）。SplitView と EditView で共有する。 */
+/** サムネイルサイズの切替トグル（小・中・大）。 */
 function SizeToggle({ value, onChange }: Props) {
   return (
     <div className="size-row" role="radiogroup" aria-label="サムネイルサイズ">

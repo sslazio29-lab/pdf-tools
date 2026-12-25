@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import WorkbenchView from './WorkbenchView'
-import MergeView from './MergeView'
-import SplitView from './SplitView'
-import EditView from './EditView'
 import OCRView from './OCRView'
 import ConvertView from './ConvertView'
 import './App.css'
 
-type Tab = 'workbench' | 'merge' | 'split' | 'edit' | 'ocr' | 'convert'
+type Tab = 'workbench' | 'ocr' | 'convert'
 
 function App() {
   const [tab, setTab] = useState<Tab>('workbench')
@@ -27,33 +24,6 @@ function App() {
           onClick={() => setTab('workbench')}
         >
           PDF編集
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'merge'}
-          className={`tab${tab === 'merge' ? ' active' : ''}`}
-          onClick={() => setTab('merge')}
-        >
-          結合
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'split'}
-          className={`tab${tab === 'split' ? ' active' : ''}`}
-          onClick={() => setTab('split')}
-        >
-          分割・抽出
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'edit'}
-          className={`tab${tab === 'edit' ? ' active' : ''}`}
-          onClick={() => setTab('edit')}
-        >
-          ページ編集
         </button>
         <button
           type="button"
@@ -79,9 +49,6 @@ function App() {
       <div hidden={tab !== 'workbench'}>
         <WorkbenchView isActive={tab === 'workbench'} />
       </div>
-      {tab === 'merge' && <MergeView />}
-      {tab === 'split' && <SplitView />}
-      {tab === 'edit' && <EditView />}
       {tab === 'ocr' && <OCRView />}
       {tab === 'convert' && <ConvertView />}
     </main>

@@ -86,39 +86,6 @@
   font-size: 14px;
 }
 
-.file-list {
-  list-style: none;
-  margin: 24px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.file-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-
-.file-index {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .file-name {
   flex: 1 1 auto;
   color: var(--text-h);
@@ -126,16 +93,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.file-size {
-  flex: 0 0 auto;
-}
-
-.file-actions {
-  flex: 0 0 auto;
-  display: inline-flex;
-  gap: 4px;
 }
 
 button {
@@ -155,12 +112,6 @@ button {
 button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-
-.file-actions button {
-  width: 30px;
-  padding: 6px 0;
-  text-align: center;
 }
 
 button.danger {
@@ -189,7 +140,7 @@ button.ghost {
   color: var(--text);
 }
 
-/* ---- 分割・抽出 ---- */
+/* ---- 各タブ共通の部品 ---- */
 .split-fileinfo {
   display: flex;
   align-items: center;
@@ -307,31 +258,6 @@ button.ghost {
   color: var(--accent);
 }
 
-.thumb {
-  position: relative;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-}
-
-.thumb img {
-  max-width: 100%;
-  height: auto;
-  display: block;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-}
-
-.thumb.selected {
-  border-color: var(--accent);
-  background: var(--accent-bg);
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
 /* 描画待ちのページの枠。描画後の画像と同じ大きさにして表示のずれを防ぐ */
 .thumb-frame {
   width: 100%;
@@ -341,12 +267,6 @@ button.ghost {
   font-size: 12px;
   color: var(--text);
   background: var(--code-bg);
-}
-
-/* 抽出以外のモードではサムネイルはプレビュー用。薄暗くせず通常表示にする */
-.thumb:disabled {
-  opacity: 1;
-  cursor: default;
 }
 
 .thumb-num {
@@ -361,7 +281,7 @@ button.ghost {
   padding: 1px 6px;
 }
 
-/* ページ編集タブのページカード（サムネイル + 操作ボタン） */
+/* ページカード（サムネイル + 操作ボタン） */
 .page-card {
   display: flex;
   flex-direction: column;
@@ -407,15 +327,6 @@ button.ghost {
 }
 
 /* 拡大ボタン（サムネイル右上にオーバーレイ） */
-.thumb-wrap {
-  position: relative;
-  display: flex;
-}
-
-.thumb-wrap .thumb {
-  flex: 1;
-}
-
 .thumb-zoom {
   position: absolute;
   top: 4px;

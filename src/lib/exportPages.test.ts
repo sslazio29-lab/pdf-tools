@@ -1,6 +1,13 @@
+import { PDFDocument, PDFName } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { exportChunks, exportPages } from './exportPages'
-import { makeBrokenPdf, makePdf, pageAngles, pageWidths } from './testHelpers'
+import {
+  makeBrokenPdf,
+  makePdf,
+  makePdfWithOutlineAndForm,
+  pageAngles,
+  pageWidths,
+} from './testHelpers'
 import { createPages, rotatePages } from './workbench'
 
 async function setup() {
@@ -49,6 +56,20 @@ describe('exportPages', () => {
       'ページの指定が不正です',
     )
   })
+
+  // 既知の不具合: copyPages はページしか写さない。
+  // it.fails は「現状は失敗する」ことを検証する。直ったら通常の it に変えること。
+  it.fails('【既知の不具合】しおりを保持する', async () => {
+    const files = new Map([['a', await makePdfWithOutlineAndForm('a.pdf')]])
+    const doc = await PDFDocument.load(await exportPages(files, createPages('a', 1)))
+    expect(doc.catalog.get(PDFName.of('Outlines'))).toBeDefined()
+  })
+
+  it.fails('【既知の不具合】入力フォームを保持する', async () => {
+    const files = new Map([['a', await makePdfWithOutlineAndForm('a.pdf')]])
+    const doc = await PDFDocument.load(await exportPages(files, createPages('a', 1)))
+    expect(doc.getForm().getFields()).toHaveLength(1)
+  })
 })
 
 describe('exportChunks', () => {
@@ -63,6 +84,13 @@ describe('exportChunks', () => {
     ])
   })
 
+  it('総ページ数より大きい指定なら1ファイルになる', async () => {
+    const { files, a1, b1 } = await setup()
+    const out = await exportChunks(files, [b1, a1], 10, '資料')
+    expect(out).toHaveLength(1)
+    expect(await pageWidths(out[0].bytes)).toEqual([201, 101])
+  })
+
   it('1ページずつに分ける', async () => {
     const { files, a1, b1 } = await setup()
     const out = await exportChunks(files, [b1, a1], 1, '資料')
@@ -72,5 +100,14 @@ describe('exportChunks', () => {
   it.each([0, 1.5, NaN])('不正なページ数 %s はエラーにする', async (size) => {
     const { files, a1 } = await setup()
     await expect(exportChunks(files, [a1], size, 'a')).rejects.toThrow('1以上の整数')
+  })
+})
+
+describe('テスト用PDF', () => {
+  it('しおりと入力フォームを実際に持っている', async () => {
+    const file = await makePdfWithOutlineAndForm('a.pdf')
+    const doc = await PDFDocument.load(await file.arrayBuffer())
+    expect(doc.catalog.get(PDFName.of('Outlines'))).toBeDefined()
+    expect(doc.getForm().getFields()).toHaveLength(1)
   })
 })
