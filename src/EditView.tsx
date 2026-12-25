@@ -270,8 +270,8 @@ function EditView() {
 
       {session && previewIndex !== null && previewIndex < pages.length && (
         <Lightbox
-          session={session}
           pages={pages.map((p, i) => ({
+            session,
             pageNum: i + 1,
             srcPageNum: p.srcIndex + 1,
             rotation: p.rotation,

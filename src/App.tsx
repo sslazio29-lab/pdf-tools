@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import WorkbenchView from './WorkbenchView'
 import MergeView from './MergeView'
 import SplitView from './SplitView'
 import EditView from './EditView'
@@ -6,10 +7,10 @@ import OCRView from './OCRView'
 import ConvertView from './ConvertView'
 import './App.css'
 
-type Tab = 'merge' | 'split' | 'edit' | 'ocr' | 'convert'
+type Tab = 'workbench' | 'merge' | 'split' | 'edit' | 'ocr' | 'convert'
 
 function App() {
-  const [tab, setTab] = useState<Tab>('merge')
+  const [tab, setTab] = useState<Tab>('workbench')
 
   return (
     <main className="app">
@@ -18,6 +19,15 @@ function App() {
       </header>
 
       <div className="tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'workbench'}
+          className={`tab${tab === 'workbench' ? ' active' : ''}`}
+          onClick={() => setTab('workbench')}
+        >
+          PDF編集
+        </button>
         <button
           type="button"
           role="tab"
@@ -65,6 +75,7 @@ function App() {
         </button>
       </div>
 
+      {tab === 'workbench' && <WorkbenchView />}
       {tab === 'merge' && <MergeView />}
       {tab === 'split' && <SplitView />}
       {tab === 'edit' && <EditView />}

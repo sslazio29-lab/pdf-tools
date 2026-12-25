@@ -333,8 +333,7 @@ function SplitView() {
 
       {session && previewIndex !== null && (
         <Lightbox
-          session={session}
-          pages={pageNums.map((n) => ({ pageNum: n, srcPageNum: n }))}
+          pages={pageNums.map((n) => ({ session, pageNum: n, srcPageNum: n }))}
           index={previewIndex}
           onIndexChange={setPreviewIndex}
           onClose={() => setPreviewIndex(null)}

@@ -3,6 +3,8 @@ import type { ThumbnailSession } from './lib/thumbnailSession'
 
 /** ライトボックスで表示する1ページの情報。 */
 export type LightboxPage = {
+  /** このページを含む開いたPDF（高解像度の描画と、生成までの暫定表示に使う） */
+  session: ThumbnailSession
   /** 1始まりの表示ページ番号 */
   pageNum: number
   /** 元PDFでの1始まりページ番号（再描画に使う） */
@@ -12,8 +14,6 @@ export type LightboxPage = {
 }
 
 type Props = {
-  /** 開いているPDF（高解像度の描画と、生成までの暫定表示に使う） */
-  session: ThumbnailSession
   /** 表示対象のページ配列 */
   pages: LightboxPage[]
   /** 現在表示中の pages 内インデックス */
@@ -29,21 +29,24 @@ type Props = {
  * 表示中に対象ページを高解像度で再描画する（生成まではサムネイルを表示）。
  * 閉じる: 背景クリック / ✕ / ESC。ページ送り: ←→ ボタンとキーボード。
  */
-function Lightbox({ session, pages, index, onIndexChange, onClose }: Props) {
+function Lightbox({ pages, index, onIndexChange, onClose }: Props) {
   const current = pages[index]
+  const { session, srcPageNum } = current
   // 高解像度の描画結果を「どのページのものか」とセットで保持する。
   // これにより isRendering を派生で求められ、effect内で同期的にstateを
   // リセットせずに済む（cascading renders を避ける）。
   const [rendered, setRendered] = useState<{
+    session: ThumbnailSession
     srcPageNum: number
     url: string
   } | null>(null)
 
-  const isCurrent = rendered?.srcPageNum === current.srcPageNum
+  const isCurrent =
+    rendered?.session === session && rendered.srcPageNum === srcPageNum
   const isRendering = !isCurrent
   const displaySrc = isCurrent
     ? rendered.url
-    : session.getThumb(current.srcPageNum)
+    : session.getThumb(srcPageNum)
 
   const hasPrev = index > 0
   const hasNext = index < pages.length - 1
@@ -54,11 +57,11 @@ function Lightbox({ session, pages, index, onIndexChange, onClose }: Props) {
     let cancelled = false
     let url: string | null = null
     session
-      .renderPreview(current.srcPageNum)
+      .renderPreview(srcPageNum)
       .then((blob) => {
         if (cancelled) return
         url = URL.createObjectURL(blob)
-        setRendered({ srcPageNum: current.srcPageNum, url })
+        setRendered({ session, srcPageNum, url })
       })
       .catch(() => {
         // 失敗時はサムネイルのまま表示を続ける
@@ -70,7 +73,7 @@ function Lightbox({ session, pages, index, onIndexChange, onClose }: Props) {
         setRendered(null)
       }
     }
-  }, [session, current.srcPageNum])
+  }, [session, srcPageNum])
 
   // キーボード操作: ESCで閉じる、←→でページ送り。
   useEffect(() => {
